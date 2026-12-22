@@ -133,27 +133,48 @@ internal sealed class TranslationService
     {
         using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        JsonDocument? document = null;
+        if (!response.IsSuccessStatusCode)
+        {
+            var details = ExtractHttpErrorDetails(body);
+            if (details.Length == 0 && response.StatusCode == HttpStatusCode.Forbidden
+                && string.Equals(request.RequestUri?.Host, "api.interpreter.caiyunai.com", StringComparison.OrdinalIgnoreCase))
+                details = "请检查彩云令牌状态、翻译 API 权限及 IP 白名单设置。";
+            var message = details.Length == 0
+                ? $"服务返回 HTTP {(int)response.StatusCode}。"
+                : $"服务返回 HTTP {(int)response.StatusCode}：{details}";
+            throw new HttpRequestException(message, null, response.StatusCode);
+        }
+
+        return JsonDocument.Parse(body);
+    }
+
+    private static string ExtractHttpErrorDetails(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return "";
+
+        var details = body.Trim();
         try
         {
-            document = JsonDocument.Parse(body);
-            if (!response.IsSuccessStatusCode)
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
-                document.Dispose();
-                throw new HttpRequestException($"服务返回 HTTP {(int)response.StatusCode}。", null, response.StatusCode);
+                var messages = new[] { "error", "message", "msg", "detail", "description", "reason" }
+                    .Select(name => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                        ? value.GetString()
+                        : null)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+                if (messages.Length > 0)
+                    details = string.Join("；", messages);
             }
+        }
+        catch (JsonException)
+        {
+        }
 
-            return document;
-        }
-        catch (JsonException) when (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"服务返回 HTTP {(int)response.StatusCode}。", null, response.StatusCode);
-        }
-        catch
-        {
-            document?.Dispose();
-            throw;
-        }
+        details = string.Join(' ', details.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return details.Length <= 240 ? details : details[..240] + "…";
     }
 
     private static void EnsureProviderSuccess(JsonElement root, string errorCodeProperty)
