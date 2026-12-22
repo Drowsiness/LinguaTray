@@ -993,7 +993,7 @@ internal sealed class MainForm : Form
             _result.Text = text;
             _isError = isError;
             _result.ForeColor = _isError ? AppTheme.Error : AppTheme.Text;
-            _search.Enabled = !_isError && !string.IsNullOrWhiteSpace(text) && text != "正在查询…";
+            _search.Enabled = !string.IsNullOrWhiteSpace(_originalText) && text != "正在查询…";
             UpdateResultHeight();
         }
 
