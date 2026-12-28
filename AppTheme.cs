@@ -18,6 +18,17 @@ internal static class AppTheme
 
     internal static void SetMode(AppThemeMode mode) => Mode = mode;
 
+    internal static void ApplyScrollBarTheme(Control control)
+    {
+        void Apply() => NativeMethods.SetWindowTheme(control.Handle,
+            Mode == AppThemeMode.Dark ? "DarkMode_Explorer" : "Explorer", null);
+
+        if (control.IsHandleCreated)
+            Apply();
+        else
+            control.HandleCreated += (_, _) => Apply();
+    }
+
     internal static Font CreateFont(float size, FontStyle style = FontStyle.Regular) => new(FontFamily, size, style);
 
     internal static ToolStripRenderer CreateToolStripRenderer() => new ToolStripProfessionalRenderer(new PaletteColorTable());

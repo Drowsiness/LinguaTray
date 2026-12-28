@@ -27,6 +27,7 @@ internal sealed class MainForm : Form
     private readonly Label _inputPlaceholder = new();
     private readonly Label _inputHint = new();
     private readonly Label _resultsHeading = new();
+    private readonly Button _edgeSearch = new();
     private readonly Button _translateButton = new();
     private readonly Panel _results = new();
     private readonly List<ResultCard> _resultCards = new();
@@ -49,6 +50,7 @@ internal sealed class MainForm : Form
     private bool _allowExit;
     private bool _hotKeyRegistered;
     private string? _registeredHotKey;
+    private string _activeOriginalText = "";
     private bool _layingOutResults;
 
     internal MainForm(string windowTitle)
@@ -65,8 +67,8 @@ internal sealed class MainForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         KeyPreview = true;
-        ClientSize = new Size(388, 370);
-        MinimumSize = new Size(372, 355);
+        ClientSize = new Size(388, 420);
+        MinimumSize = new Size(372, 380);
         Font = AppTheme.CreateFont(9F);
         BackColor = AppTheme.Canvas;
         ForeColor = AppTheme.Text;
@@ -245,6 +247,20 @@ internal sealed class MainForm : Form
         _results.AutoScroll = true;
         _results.BackColor = AppTheme.Canvas;
         _results.Resize += (_, _) => LayoutResultCards();
+        _edgeSearch.Text = "用 Edge 搜索原文  ↗";
+        _edgeSearch.Size = new Size(152, 24);
+        _edgeSearch.FlatStyle = FlatStyle.Flat;
+        _edgeSearch.UseVisualStyleBackColor = false;
+        _edgeSearch.FlatAppearance.BorderSize = 0;
+        _edgeSearch.FlatAppearance.MouseOverBackColor = AppTheme.PrimaryTint;
+        _edgeSearch.FlatAppearance.MouseDownBackColor = AppTheme.SoftSurface;
+        _edgeSearch.Font = AppTheme.CreateFont(8.5F);
+        _edgeSearch.TextAlign = ContentAlignment.MiddleLeft;
+        _edgeSearch.Cursor = Cursors.Hand;
+        _edgeSearch.Enabled = false;
+        _edgeSearch.Visible = false;
+        _edgeSearch.Click += (_, _) => SearchWithEdge(_activeOriginalText);
+        _results.Controls.Add(_edgeSearch);
 
         _content.Controls.Add(_directionLabel);
         _content.Controls.Add(_direction);
@@ -362,7 +378,8 @@ internal sealed class MainForm : Form
             return;
         }
 
-        var cards = enabledProviders.ToDictionary(provider => provider.Id, provider => CreateResultCard(provider.Name, text), StringComparer.OrdinalIgnoreCase);
+        var cards = enabledProviders.ToDictionary(provider => provider.Id, provider => CreateResultCard(provider.Name), StringComparer.OrdinalIgnoreCase);
+        _activeOriginalText = text;
         foreach (var card in cards.Values)
         {
             _resultCards.Add(card);
@@ -398,9 +415,9 @@ internal sealed class MainForm : Form
         await Task.WhenAll(tasks);
     }
 
-    private ResultCard CreateResultCard(string providerName, string originalText)
+    private ResultCard CreateResultCard(string providerName)
     {
-        var card = new ResultCard(providerName, Math.Max(220, _results.ClientSize.Width - 12), originalText)
+        var card = new ResultCard(providerName, Math.Max(220, _results.ClientSize.Width - 12))
         {
             Margin = new Padding(0, 0, 0, 9)
         };
@@ -411,7 +428,6 @@ internal sealed class MainForm : Form
             try { Clipboard.SetText(text); }
             catch (ExternalException) { }
         };
-        card.SearchRequested += SearchWithEdge;
         return card;
     }
 
@@ -471,11 +487,15 @@ internal sealed class MainForm : Form
 
     private void ClearResults()
     {
-        foreach (Control child in _results.Controls)
+        foreach (Control child in _results.Controls.Cast<Control>().Where(child => child != _edgeSearch).ToArray())
             child.Dispose();
         _results.Controls.Clear();
+        _results.Controls.Add(_edgeSearch);
         _resultCards.Clear();
         _emptyResult = null;
+        _activeOriginalText = "";
+        _edgeSearch.Visible = false;
+        _edgeSearch.Enabled = false;
         _results.AutoScrollPosition = Point.Empty;
         _results.AutoScrollMinSize = Size.Empty;
     }
@@ -497,6 +517,14 @@ internal sealed class MainForm : Form
                 top += card.Height + 9;
             }
 
+            if (_resultCards.Count > 0) top -= 9;
+            _edgeSearch.Visible = _resultCards.Count > 0;
+            _edgeSearch.Enabled = _activeOriginalText.Length > 0;
+            if (_edgeSearch.Visible)
+            {
+                _edgeSearch.Location = new Point(4, top + 1);
+                top += _edgeSearch.Height + 5;
+            }
             _results.AutoScrollMinSize = new Size(0, top);
         }
         finally
@@ -570,6 +598,12 @@ internal sealed class MainForm : Form
         AppTheme.StyleButton(_translateButton, primary: true);
         _resultsHeading.ForeColor = AppTheme.Text;
         _results.BackColor = AppTheme.Canvas;
+        _edgeSearch.BackColor = AppTheme.Canvas;
+        _edgeSearch.ForeColor = AppTheme.Primary;
+        _edgeSearch.FlatAppearance.MouseOverBackColor = AppTheme.PrimaryTint;
+        _edgeSearch.FlatAppearance.MouseDownBackColor = AppTheme.SoftSurface;
+        AppTheme.ApplyScrollBarTheme(_results);
+        AppTheme.ApplyScrollBarTheme(_input);
         _trayMenu.BackColor = AppTheme.Surface;
         _trayMenu.ForeColor = AppTheme.Text;
         _trayMenu.Renderer = AppTheme.CreateToolStripRenderer();
@@ -896,19 +930,15 @@ internal sealed class MainForm : Form
         private readonly Panel _surface = new();
         private readonly Label _title = new();
         private readonly Button _copy = new();
-        private readonly Button _search = new();
         private readonly TextBox _result = new();
         private readonly System.Windows.Forms.Timer _copyFeedbackTimer = new() { Interval = 1100 };
         private bool _isError;
         internal event Action<string>? CopyRequested;
-        internal event Action<string>? SearchRequested;
 
-        private readonly string _originalText;
-        internal ResultCard(string providerName, int width, string originalText)
+        internal ResultCard(string providerName, int width)
         {
-            _originalText = originalText;
             Width = Math.Max(220, width);
-            Height = 74;
+            Height = 66;
             BackColor = AppTheme.Border;
             Padding = new Padding(1);
             Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
@@ -956,27 +986,9 @@ internal sealed class MainForm : Form
             _result.Font = AppTheme.CreateFont(9.5F);
             _result.Padding = Padding.Empty;
 
-            _search.Text = "用 Edge 搜索原文  ↗";
-            _search.Size = new Size(146, 22);
-            _search.FlatStyle = FlatStyle.Flat;
-            _search.UseVisualStyleBackColor = false;
-            _search.FlatAppearance.BorderSize = 0;
-            _search.FlatAppearance.MouseOverBackColor = AppTheme.PrimaryTint;
-            _search.FlatAppearance.MouseDownBackColor = AppTheme.SoftSurface;
-            _search.BackColor = AppTheme.Surface;
-            _search.ForeColor = AppTheme.Primary;
-            _search.Font = AppTheme.CreateFont(8.5F);
-            _search.TextAlign = ContentAlignment.MiddleLeft;
-            _search.Padding = Padding.Empty;
-            _search.Cursor = Cursors.Hand;
-            _search.Enabled = false;
-            _search.AccessibleName = "用 Edge 搜索当前原文";
-            _search.Click += (_, _) => SearchRequested?.Invoke(_originalText);
-
             _surface.Controls.Add(_title);
             _surface.Controls.Add(_copy);
             _surface.Controls.Add(_result);
-            _surface.Controls.Add(_search);
             Controls.Add(_surface);
             Resize += (_, _) =>
             {
@@ -993,7 +1005,6 @@ internal sealed class MainForm : Form
             _result.Text = text;
             _isError = isError;
             _result.ForeColor = _isError ? AppTheme.Error : AppTheme.Text;
-            _search.Enabled = !string.IsNullOrWhiteSpace(_originalText) && text != "正在查询…";
             UpdateResultHeight();
         }
 
@@ -1006,10 +1017,6 @@ internal sealed class MainForm : Form
             _copy.BackColor = AppTheme.PrimaryTint;
             _copy.ForeColor = AppTheme.Primary;
             _copy.FlatAppearance.MouseOverBackColor = AppTheme.SoftSurface;
-            _search.BackColor = AppTheme.Surface;
-            _search.ForeColor = AppTheme.Primary;
-            _search.FlatAppearance.MouseOverBackColor = AppTheme.PrimaryTint;
-            _search.FlatAppearance.MouseDownBackColor = AppTheme.SoftSurface;
             _result.BackColor = AppTheme.Surface;
             _result.ForeColor = _isError ? AppTheme.Error : AppTheme.Text;
             Invalidate(invalidateChildren: true);
@@ -1020,8 +1027,7 @@ internal sealed class MainForm : Form
             var measured = TextRenderer.MeasureText(_result.Text, _result.Font, new Size(Math.Max(100, _result.Width), 0),
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
             _result.Height = Math.Max(20, measured.Height + 4);
-            _search.Location = new Point(10, _result.Bottom + 2);
-            Height = Math.Max(88, _search.Bottom + 7);
+            Height = Math.Max(66, _result.Bottom + 8);
         }
     }
 }

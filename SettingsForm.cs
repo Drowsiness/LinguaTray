@@ -206,6 +206,7 @@ internal sealed class SettingsForm : Form
             Padding = new Padding(12, 4, 12, 12),
             BackColor = AppTheme.Canvas
         };
+        AppTheme.ApplyScrollBarTheme(scroll);
         scroll.SizeChanged += (_, _) =>
         {
             foreach (Control control in scroll.Controls)

@@ -83,6 +83,9 @@ internal static class NativeMethods
     [DllImport("dwmapi.dll", SetLastError = true)]
     internal static extern int DwmSetWindowAttribute(IntPtr windowHandle, int attribute, ref int value, int valueSize);
 
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    internal static extern int SetWindowTheme(IntPtr windowHandle, string? subAppName, string? subIdList);
+
     [DllImport("user32.dll")]
     internal static extern IntPtr CallNextHookEx(IntPtr hookHandle, int code, IntPtr wParam, IntPtr lParam);
 
