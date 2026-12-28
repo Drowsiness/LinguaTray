@@ -16,6 +16,7 @@ internal sealed class TranslationService
         return providerId switch
         {
             "caiyun" => await TranslateCaiyunAsync(text, chineseToEnglish, secrets.CaiyunToken, cancellationToken),
+            "baidu" => await TranslateBaiduAsync(text, chineseToEnglish, secrets, cancellationToken),
             "youdao" => await TranslateYoudaoAsync(text, chineseToEnglish, secrets, cancellationToken),
             "deepl" => await TranslateDeepLAsync(text, chineseToEnglish, secrets.DeepLKey, cancellationToken),
             "microsoft" => await TranslateMicrosoftAsync(text, chineseToEnglish, secrets, cancellationToken),
@@ -27,6 +28,7 @@ internal sealed class TranslationService
     internal static string MissingCredentialMessage(string providerId, ProviderSecrets secrets) => providerId switch
     {
         "caiyun" when string.IsNullOrWhiteSpace(secrets.CaiyunToken) => "请先在设置中填写彩云 API 令牌。",
+        "baidu" when string.IsNullOrWhiteSpace(secrets.BaiduAppId) || string.IsNullOrWhiteSpace(secrets.BaiduAppSecret) => "请先在设置中填写百度翻译 APP ID 和密钥。",
         "youdao" when string.IsNullOrWhiteSpace(secrets.YoudaoAppKey) || string.IsNullOrWhiteSpace(secrets.YoudaoAppSecret) => "请先在设置中填写有道应用 ID 和应用密钥。",
         "deepl" when string.IsNullOrWhiteSpace(secrets.DeepLKey) => "请先在设置中填写 DeepL API 密钥。",
         "microsoft" when string.IsNullOrWhiteSpace(secrets.MicrosoftKey) => "请先在设置中填写 Microsoft Translator API 密钥。",
@@ -79,6 +81,29 @@ internal sealed class TranslationService
         return translation.ValueKind == JsonValueKind.Array
             ? string.Join(Environment.NewLine, translation.EnumerateArray().Select(item => item.GetString()).Where(item => !string.IsNullOrEmpty(item)))
             : translation.GetString() ?? "";
+    }
+
+    private static async Task<string> TranslateBaiduAsync(string text, bool chineseToEnglish, ProviderSecrets secrets, CancellationToken cancellationToken)
+    {
+        var salt = Guid.NewGuid().ToString("N");
+        var sign = Md5(secrets.BaiduAppId + text + salt + secrets.BaiduAppSecret);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://fanyi-api.baidu.com/api/trans/vip/translate");
+        request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["q"] = text,
+            ["from"] = chineseToEnglish ? "zh" : "en",
+            ["to"] = chineseToEnglish ? "en" : "zh",
+            ["appid"] = secrets.BaiduAppId,
+            ["salt"] = salt,
+            ["sign"] = sign
+        });
+
+        using var document = await SendJsonAsync(request, cancellationToken);
+        EnsureBaiduSuccess(document.RootElement);
+        if (!document.RootElement.TryGetProperty("trans_result", out var translations))
+            return "百度翻译没有返回译文。";
+        return string.Join(Environment.NewLine,
+            translations.EnumerateArray().Select(item => item.GetProperty("dst").GetString()).Where(item => !string.IsNullOrEmpty(item)));
     }
 
     private static async Task<string> TranslateDeepLAsync(string text, bool chineseToEnglish, string apiKey, CancellationToken cancellationToken)
@@ -183,6 +208,19 @@ internal sealed class TranslationService
             throw new InvalidOperationException($"服务错误代码 {code}，请检查凭证、额度和 API 权限。" );
     }
 
+    private static void EnsureBaiduSuccess(JsonElement root)
+    {
+        if (!root.TryGetProperty("error_code", out var errorCode)) return;
+
+        var code = errorCode.ToString();
+        var message = root.TryGetProperty("error_msg", out var errorMessage) && errorMessage.ValueKind == JsonValueKind.String
+            ? errorMessage.GetString()
+            : null;
+        throw new InvalidOperationException(string.IsNullOrWhiteSpace(message)
+            ? $"百度翻译错误 {code}。请检查 APP ID、密钥和 API 权限。"
+            : $"百度翻译错误 {code}：{message}");
+    }
+
     private static void EnsureGoogleSuccess(JsonElement root)
     {
         if (root.TryGetProperty("error", out var error) && error.TryGetProperty("message", out var message))
@@ -190,6 +228,7 @@ internal sealed class TranslationService
     }
 
     private static string Sha256(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    private static string Md5(string value) => Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(value)));
 }
 
 internal static class LanguageDetector

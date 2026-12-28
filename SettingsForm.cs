@@ -32,6 +32,8 @@ internal sealed class SettingsForm : Form
         _secrets = new ProviderSecrets
         {
             CaiyunToken = secrets.CaiyunToken,
+            BaiduAppId = secrets.BaiduAppId,
+            BaiduAppSecret = secrets.BaiduAppSecret,
             YoudaoAppKey = secrets.YoudaoAppKey,
             YoudaoAppSecret = secrets.YoudaoAppSecret,
             DeepLKey = secrets.DeepLKey,
@@ -211,6 +213,7 @@ internal sealed class SettingsForm : Form
         };
 
         AddProviderCard(scroll, "caiyun", "彩云小译", ["API 令牌"], [_secrets.CaiyunToken]);
+        AddProviderCard(scroll, "baidu", "百度翻译", ["APP ID", "密钥"], [_secrets.BaiduAppId, _secrets.BaiduAppSecret]);
         AddProviderCard(scroll, "youdao", "有道翻译", ["应用 ID", "应用密钥"], [_secrets.YoudaoAppKey, _secrets.YoudaoAppSecret]);
         AddProviderCard(scroll, "deepl", "DeepL", ["API 密钥"], [_secrets.DeepLKey]);
         AddProviderCard(scroll, "microsoft", "Microsoft Translator", ["API 密钥", "区域（可留空）"], [_secrets.MicrosoftKey, _secrets.MicrosoftRegion]);
@@ -380,6 +383,8 @@ internal sealed class SettingsForm : Form
             _settings.EnabledProviders[pair.Key] = pair.Value.Checked;
 
         _secrets.CaiyunToken = Value("caiyun", 0);
+        _secrets.BaiduAppId = Value("baidu", 0);
+        _secrets.BaiduAppSecret = Value("baidu", 1);
         _secrets.YoudaoAppKey = Value("youdao", 0);
         _secrets.YoudaoAppSecret = Value("youdao", 1);
         _secrets.DeepLKey = Value("deepl", 0);

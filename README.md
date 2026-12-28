@@ -9,7 +9,7 @@
 - 支持浅色和深色主题，设置会保存在本机；程序窗口与托盘使用简译图标。
 - 通过 Windows UI Automation 读取选区；按 Ctrl+C 时短暂读取剪贴板纯文本作为补充，不保存剪贴板内容。部分应用不开放选区时，也可以用快捷键后手动粘贴。
 - 自动识别中英方向，启用的来源并行翻译，结果分来源显示；可复制译文或用 Edge 搜索原文。
-- 支持彩云、有道、DeepL、Microsoft Translator 和 Google Cloud Translation。
+- 支持彩云、百度、有道、DeepL、Microsoft Translator 和 Google Cloud Translation。
 - API 密钥保存在当前 Windows 用户配置下，并使用 DPAPI 加密；默认不保存翻译历史。
 
 ## 启动和发布
@@ -33,6 +33,7 @@ dotnet publish .\LinguaTray.csproj -c Release -r win-x64 --self-contained false 
 在“设置 → 翻译来源”中启用服务并填写自己的凭证。单次翻译只会发送给已启用且已配置的服务；各服务账号可能有额度或费用。
 
 - [彩云翻译 API](https://docs.caiyunapp.com/lingocloud-api/index.html)：填 API Token。彩云小译应用账号与 API Token 是分开的。
+- [百度通用文本翻译 API](https://fanyi-api.baidu.com/access/0/1)：填 APP ID 和密钥；标准版与高级版使用相同接口，超额计费按百度平台规则执行。
 - [有道文本翻译 API](https://ai.youdao.com/DOCSIRMA/html/trans/faq/undefined/index.html)：填应用 ID 和应用密钥。
 - [DeepL API](https://developers.deepl.com/docs/getting-started/auth)：填 API 密钥；免费密钥由 `:fx` 后缀识别。
 - [Microsoft Translator](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/how-to/use-rest-api)：填服务密钥；区域按资源类型填写，单服务全局资源可以留空。
