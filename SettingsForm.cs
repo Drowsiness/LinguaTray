@@ -47,10 +47,21 @@ internal sealed class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        ClientSize = new Size(480, 410);
+        KeyPreview = true;
+        ClientSize = new Size(388, 420);
         Font = AppTheme.CreateFont(9F);
         BackColor = AppTheme.Canvas;
         ForeColor = AppTheme.Text;
+        KeyDown += (_, eventArgs) =>
+        {
+            if (eventArgs.KeyCode != Keys.Escape) return;
+            if (_capturingHotKey)
+                CancelHotKeyCapture();
+            else
+                Close();
+            eventArgs.Handled = true;
+            eventArgs.SuppressKeyPress = true;
+        };
 
         _generalPage = BuildGeneralPage();
         _providersPage = BuildProvidersPage();

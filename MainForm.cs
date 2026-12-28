@@ -131,6 +131,7 @@ internal sealed class MainForm : Form
             {
                 HideTranslator();
                 eventArgs.Handled = true;
+                eventArgs.SuppressKeyPress = true;
             }
         };
 
